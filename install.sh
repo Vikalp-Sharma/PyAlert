@@ -198,6 +198,11 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl --user restart "$SERVICE_NAME" >/dev/null 2>&1 || systemctl --user start "$SERVICE_NAME" >/dev/null 2>&1 || true
 fi
 
+if ! python3 -c "import serial" >/dev/null 2>&1; then
+    echo "[PyAlert] Warning: python3 'pyserial' package is not installed."
+    echo "          Install it with: python3 -m pip install --user pyserial"
+fi
+
 if command -v loginctl >/dev/null 2>&1; then
     loginctl enable-linger "$USER" >/dev/null 2>&1 || true
 fi
@@ -211,7 +216,6 @@ Next:
   2) Check service: systemctl --user status $SERVICE_NAME
   3) Test:
        python3 -c "raise Exception('test')"
-       /home/mazo/.local/bin/python3.14 -c "raise Exception('test')"
 
 The daemon runs in the background and sends E to the Arduino over serial.
 EOF

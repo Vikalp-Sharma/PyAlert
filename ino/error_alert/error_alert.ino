@@ -7,7 +7,7 @@
     'E'  -> run the alert sequence:
             1. Servo moves from 0deg -> 180deg
             2. DFPlayer Mini plays 0001.mp3 (from SD card root)
-            3. Hold for 10 seconds
+            3. Hold for 4 seconds
             4. Stop playback
             5. Servo moves back to 0deg
 

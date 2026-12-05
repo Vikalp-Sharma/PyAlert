@@ -4,13 +4,21 @@ set -euo pipefail
 MARKER_START="# >>> pyalert-system >>>"
 MARKER_END="# <<< pyalert-system <<<"
 INSTALL_DIR="$HOME/.error_alert"
+BIN_DIR="$HOME/.local/bin"
 SERVICE_NAME="pyalert.service"
 SERVICE_DIR="$HOME/.config/systemd/user"
 
 remove_block() {
     local rc_file="$1"
     if [ -f "$rc_file" ] && grep -qF "$MARKER_START" "$rc_file" 2>/dev/null; then
-        sed -i.bak "/$MARKER_START/,/$MARKER_END/d" "$rc_file"
+        local tmp_file
+        tmp_file="$(mktemp)"
+        awk -v s="$MARKER_START" -v e="$MARKER_END" '
+            index($0, s) { skip = 1; next }
+            index($0, e) { skip = 0; next }
+            !skip { print }
+        ' "$rc_file" > "$tmp_file"
+        mv "$tmp_file" "$rc_file"
     fi
 }
 
@@ -23,6 +31,7 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 rm -f "$SERVICE_DIR/$SERVICE_NAME"
+rm -f "$BIN_DIR/pyalert-trigger" "$BIN_DIR/pyalert-notify"
 rm -rf "$INSTALL_DIR"
 
 echo "PyAlert uninstalled."

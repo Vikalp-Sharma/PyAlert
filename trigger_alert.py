@@ -15,14 +15,14 @@ from typing import Optional
 
 try:
     import serial  # type: ignore
-except Exception:
+except ImportError:
     print("[PyAlert] pyserial is missing. Install with: pip install pyserial", file=sys.stderr)
     sys.exit(1)
 
 SOCKET_PATH = "/tmp/pyalert.sock"
 BAUD_RATE = 9600
 BOOT_WAIT = 2.0
-RETRY_SECONDS = 2.0
+DEBOUNCE_SECONDS = 1.0
 
 
 def find_arduino_port() -> Optional[str]:
@@ -52,8 +52,8 @@ def open_serial():
         return None, None
 
 
-def ensure_serial(state):
-    ser, port = state["ser"], state["port"]
+def ensure_serial(state: dict) -> dict:
+    ser = state["ser"]
     if ser is not None:
         try:
             if ser.is_open:
@@ -73,17 +73,18 @@ def ensure_serial(state):
     return state
 
 
-def send_alert(state):
+def send_alert(state: dict) -> bool:
     ensure_serial(state)
     ser = state["ser"]
     if ser is None:
         print("[PyAlert] No Arduino found; alert not sent.")
-        return
+        return False
 
     try:
         ser.write(b"E")
         ser.flush()
         print("[PyAlert] E sent to Arduino.")
+        return True
     except Exception as exc:
         print(f"[PyAlert] Serial write failed: {exc}")
         try:
@@ -92,19 +93,25 @@ def send_alert(state):
             pass
         state["ser"] = None
         state["port"] = None
+        return False
 
 
-def make_socket():
+def make_socket() -> socket.socket:
     if os.path.exists(SOCKET_PATH):
         try:
             os.unlink(SOCKET_PATH)
-        except Exception:
-            pass
+        except OSError as exc:
+            print(f"[PyAlert] Failed to remove stale socket {SOCKET_PATH}: {exc}", file=sys.stderr)
 
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(SOCKET_PATH)
+    # Create socket with owner-only permissions (0600) to avoid /tmp world-write races.
+    old_umask = os.umask(0o177)
+    try:
+        server.bind(SOCKET_PATH)
+    finally:
+        os.umask(old_umask)
+    os.chmod(SOCKET_PATH, 0o600)
     server.listen(8)
-    os.chmod(SOCKET_PATH, 0o777)
     return server
 
 
@@ -112,7 +119,7 @@ def main():
     state = {"ser": None, "port": None}
     server = make_socket()
     print(f"[PyAlert] Listening on {SOCKET_PATH}")
-    
+
     last_alert_time = 0.0
 
     try:
@@ -121,10 +128,10 @@ def main():
             try:
                 data = conn.recv(16)
                 if data:
-                    now = time.time()
-                    if now - last_alert_time > 1.0:
-                        send_alert(state)
-                        last_alert_time = time.time()
+                    now = time.monotonic()
+                    if last_alert_time == 0.0 or (now - last_alert_time) > DEBOUNCE_SECONDS:
+                        if send_alert(state):
+                            last_alert_time = time.monotonic()
                     else:
                         print("[PyAlert] Ignored duplicate alert (debounce).")
             except Exception as exc:

@@ -1,244 +1,111 @@
 <div align="center">
 
 ```text
-   ██████╗ ██╗   ██╗   █████╗ ██╗     ███████╗██████╗ ████████╗
-   ██╔══██╗╚██╗ ██╔╝  ██╔══██╗██║     ██╔════╝██╔══██╗╚══██╔══╝
-██████╔╝ ╚████╔╝   ███████║██║     █████╗  ██████╔╝   ██║
-██╔═══╝   ╚██╔╝    ██╔══██║██║     ██╔══╝  ██╔══██╗   ██║
-██║        ██║     ██║  ██║███████╗███████╗██║  ██║   ██║
-╚═╝        ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝   ╚═╝
+ ██████╗ ██╗   ██╗   █████╗ ██╗     ███████╗██████╗ ████████╗
+ ██╔══██╗╚██╗ ██╔╝  ██╔══██╗██║     ██╔════╝██╔══██╗╚══██╔══╝
+ ██████╔╝ ╚████╔╝   ███████║██║     █████╗  ██████╔╝   ██║
+ ██╔═══╝   ╚██╔╝    ██╔══██║██║     ██╔══╝  ██╔══██╗   ██║
+ ██║        ██║     ██║  ██║███████╗███████╗██║  ██║   ██║
+ ╚═╝        ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝   ╚═╝
 ```
 
 ### Python Error Alert System for Arduino
 
-Detect Python crashes automatically and trigger a **servo movement** and **audio alert** on an Arduino.
+Detect Python script failures automatically and trigger a **physical servo sweep + DFPlayer Mini audio alert** on an Arduino UNO.
 
-![License](https://img.shields.io/badge/License-PyAlert-blueviolet)
-![Platform](https://img.shields.io/badge/Linux-supported-blue)
-![Python](https://img.shields.io/badge/Python-3.x-yellow)
-![Arduino](https://img.shields.io/badge/Arduino-Compatible-teal)
-![systemd](https://img.shields.io/badge/systemd-user-orange)
+[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red?style=for-the-badge)](LICENSE)
+![Platform](https://img.shields.io/badge/Platform-Linux-blue?style=for-the-badge)
+![Python](https://img.shields.io/badge/Python-3.x-yellow?style=for-the-badge)
+![Arduino](https://img.shields.io/badge/Arduino-UNO%20R3-teal?style=for-the-badge)
+![systemd](https://img.shields.io/badge/systemd-user%20service-orange?style=for-the-badge)
 
 </div>
 
 ---
 
-# ✨ Features
+## Features
 
-* 🚨 Detects failed Python scripts automatically
-* 🔌 Sends events to Arduino over Serial
-* 🔔 Plays alert audio using DFPlayer Mini
-* ⚙️ Runs as a `systemd --user` daemon
-* 🐍 Supports:
-
-  * `python file.py`
-  * `python3 file.py`
-  * `/path/to/python file.py`
-  * virtual environments
-* 🖥️ Bash support
-* 🖥️ Zsh support
-* 🎯 Lightweight and fast
----
-
-# 🔧 Arduino Pins
-
-```cpp
-#define SERVO_PIN   9
-
-#define DF_RX_PIN   10   // Arduino RX  <- DFPlayer TX
-#define DF_TX_PIN   11   // Arduino TX  -> DFPlayer RX
-```
+- Detects non-zero exit codes from `python` / `python3` / `pypy` commands in Bash and Zsh (ignoring Ctrl+C exit `130` and self-invocations)
+- Sends an alert trigger over an owner-only Unix domain socket (`/tmp/pyalert.sock`, `0600`)
+- Runs `trigger_alert.py` continuously as a `systemd --user` background service (`pyalert.service`) with 1-second monotonic debounce
+- Drives an Arduino servo motor (`0° -> 180°` for 4 seconds `-> 0°`) and plays `0001.mp3` via DFPlayer Mini
 
 ---
 
-# 🔌 Wiring Diagram
+## Arduino Pinout & Wiring
 
 ```text
-                     Arduino
-
-                +-------------+
-                |             |
-Servo Signal ---| D9          |
-DFPlayer TX ----| D10         |
-DFPlayer RX ----| D11         |
-5V -------------| 5V          |
-GND ------------| GND         |
-                +-------------+
-                       |
-         +-------------+-------------+
-         |                           |
-         ▼                           ▼
-
-     +--------+              +--------------+
-     | Servo  |              | DFPlayer Mini|
-     +--------+              +--------------+
-                                    |
-                                    ▼
-                                Speaker
+                     Arduino UNO R3
+                    +---------------+
+Servo Signal -----> | D9            |
+DFPlayer TX  -----> | D10 (RX)      |
+DFPlayer RX  <----- | D11 (TX via 1kΩ resistor)
+5V           <----> | 5V            |
+GND          <----> | GND           |
+                    +---------------+
+                           |
+                    [DFPlayer Mini] ---> Speaker
 ```
+
+Required Arduino IDE libraries: `Servo` (built-in), `SoftwareSerial` (built-in), and `DFRobotDFPlayerMini`.  
+Place `0001.mp3` (recommended <= 4s) in the root of a FAT32 microSD card.
 
 ---
 
-# 🎵 Audio Requirements
+## Installation
 
-Place an audio file named:
-
-```text
-0001.mp3
-```
-
-in the root of the microSD card.
-
-### Requirements
-
-* Filename must be exactly:
-
-```text
-0001.mp3
-```
-
-* Stored in root directory
-* MP3 format
-* Under 4 seconds long
-
-### Example SD Card
-
-```text
-SD Card
-│
-└── 0001.mp3
-```
-
----
-
-# ⚡ Installation
-
-Copy and paste:
+Install `pyserial` for `python3`, flash `ino/error_alert/error_alert.ino` to your Arduino, then run:
 
 ```bash
-git clone https://github.com/Vikalp-Sharma/PyAlert.git
-cd PyAlert
-
+python3 -m pip install --user pyserial
 bash install.sh
 ```
 
-Reload your shell:
-
-```bash
-source ~/.bashrc
-```
-
-or
-
-```bash
-source ~/.zshrc
-```
-
-Verify the service:
+Reload your shell configuration (`source ~/.bashrc` or `source ~/.zshrc`) and check the service:
 
 ```bash
 systemctl --user status pyalert.service --no-pager
 ```
 
+Quick test:
+
+```bash
+python3 -c "raise RuntimeError('PyAlert test')"
+```
+
 ---
 
-# 🗑️ Uninstallation
+## Uninstallation
 
 ```bash
 bash uninstall.sh
 ```
 
+Removes shell hooks, disables/stops `pyalert.service`, removes `~/.local/bin/pyalert-{trigger,notify}` symlinks, and cleans `~/.error_alert`.
+
 ---
 
-# 🏗️ Architecture
+## Architecture & Repository Structure
 
 ```text
-┌─────────────┐
-│ Python App  │
-└──────┬──────┘
-       │ Error
-       ▼
-┌─────────────┐
-│ Shell Hook  │
-└──────┬──────┘
-       │ "E"
-       ▼
-┌─────────────┐
-│ Unix Socket │
-└──────┬──────┘
-       │
-       ▼
-┌──────────────────┐
-│  PyAlert Daemon  │
-└──────┬───────────┘
-       │ b"E"
-       ▼
-┌──────────────────┐
-│     Arduino      │
-└───┬──────────┬───┘
-    │          │
-    ▼          ▼
- Servo      DFPlayer
-              │
-              ▼
-           Speaker
+Python crash -> Shell preexec/prompt hook -> notify_error.py -> /tmp/pyalert.sock (0600)
+             -> trigger_alert.py (systemd user daemon) -> Serial b"E" (9600 baud) -> Arduino
 ```
-
----
-
-# 🧪 Test
-
-Create a file:
-
-```python
-raise Exception("PyAlert Test")
-```
-
-Run:
-
-```bash
-python3 test.py
-```
-
-Expected:
-
-* Servo moves
-* Audio plays
-* Arduino receives `b"E"`
-
----
-
-# 📁 Project Structure
 
 ```text
 PyAlert/
-├── install.sh
-├── uninstall.sh
-├── README.md
-├── trigger_alert.py
-├── notify_error.py
-└── ino/error_alert
-     └── error_alert.ino
+├── ino/error_alert/error_alert.ino   # Arduino UNO servo + DFPlayer firmware
+├── trigger_alert.py                  # Unix-socket daemon forwarding alerts over serial
+├── notify_error.py                   # Lightweight socket client invoked by shell hooks
+├── install.sh                        # User service + Bash/Zsh hook installer
+├── uninstall.sh                      # Clean uninstaller
+├── README.md                         # Documentation
+└── LICENSE                           # Proprietary All-Rights-Reserved license
 ```
 
 ---
 
-# 🤝 Contributing
+## License
 
-Pull requests are welcome.
-
-For major changes, please open an issue first to discuss what you would like to change.
-
----
-
-# 📄 License
-
-License © Mazoitch
-
----
-
-<div align="center">
-
-### ⭐ If you find PyAlert useful, consider starring the repository ⭐
-
-</div>
+Copyright (c) 2026 Vikalp Sharma. **All Rights Reserved.**  
+Strict No-Copy Proprietary License — copying, redistribution, modification, or derivative use is strictly prohibited without prior written permission. See [`LICENSE`](LICENSE).
